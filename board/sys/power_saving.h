@@ -88,13 +88,27 @@ static void enter_stop_mode(void) {
   set_gpio_mode(current_board->harness_config->GPIO_SBU2,
                 current_board->harness_config->pin_SBU2, MODE_INPUT);
 
-  // clear all pending EXTI
-  EXTI->PR1 = 0xFFFFFFFFU;
-
   // reset if ignition just came on before going to sleep
   if (harness_check_ignition()) {
     NVIC_SystemReset();
   }
+
+  // disable CSS
+  RCC->CR &= ~RCC_CR_CSSHSEON;
+
+  // clear ALL EXTI wakeup sources BEFORE disabling peripheral clocks
+  EXTI->PR1 = 0xFFFFFFFFU;
+  EXTI->PR2 = 0xFFFFFFFFU;
+  EXTI->PR3 = 0xFFFFFFFFU;
+  EXTI->IMR1 = 0;
+  EXTI->IMR2 = 0;
+  EXTI->IMR3 = 0;
+  EXTI->EMR1 = 0;
+  EXTI->EMR2 = 0;
+  EXTI->EMR3 = 0;
+  EXTI->D3PMR1 = 0;
+  EXTI->D3PMR2 = 0;
+  EXTI->D3PMR3 = 0;
 
   // disable all peripheral clocks so D2 domain can reach DStandby
   RCC->AHB1ENR = 0;   // DMA1, DMA2, USB OTG HS, ADC1/2
@@ -104,16 +118,18 @@ static void enter_stop_mode(void) {
   RCC->APB1HENR = 0;  // FDCAN
   RCC->APB2ENR = 0;   // SPI4, DFSDM1, TIM1, TIM8
   RCC->APB4ENR = 0;   // SYSCFG, SAI4
+  RCC->D3AMR = 0;
 
-  // no EXTI wakeup sources needed
-  EXTI->IMR1 = 0;
+  // clear debug
+  DBGMCU->CR = 0;
 
   // standby mode
-  register_set_bits(&(PWR->CPUCR), PWR_CPUCR_PDDS_D1 | PWR_CPUCR_PDDS_D2 | PWR_CPUCR_PDDS_D3);
+  PWR->CPUCR = PWR_CPUCR_PDDS_D1 | PWR_CPUCR_PDDS_D2 | PWR_CPUCR_PDDS_D3 | PWR_CPUCR_CSSF;
 
-  // WKUP pins disabled
-  PWR->WKUPCR = PWR_WKUPCR_WKUPC1 | PWR_WKUPCR_WKUPC2 | PWR_WKUPCR_WKUPC4 | PWR_WKUPCR_WKUPC6;
-  PWR->WKUPEPR = 0;
+  PWR->WKUPCR = 0x3FU;
+  PWR->WKUPEPR = PWR_WKUPEPR_WKUPEN1 | PWR_WKUPEPR_WKUPP1 | PWR_WKUPEPR_WKUPPUPD1_0;
+
+  (void)PWR->CPUCR;
 
   // enter standby on WFI
   SCB->SCR |= SCB_SCR_SLEEPDEEP_Msk;
@@ -126,9 +142,14 @@ static void enter_stop_mode(void) {
     NVIC->ICPR[i] = 0xFFFFFFFFU;
   }
 
+  // clear core exception
+  SysTick->CTRL = 0;
+  SCB->ICSR = SCB_ICSR_PENDSTCLR_Msk | SCB_ICSR_PENDSVCLR_Msk;
+
   __DSB();
   __ISB();
-  __WFI();
 
-  NVIC_SystemReset();
+  while (true) {
+    __WFI();
+  }
 }
