@@ -67,16 +67,9 @@ static void enter_stop_mode(void) {
   // standby mode - wakeup via WKUP pins or NRST
   register_set_bits(&(PWR->CPUCR), PWR_CPUCR_PDDS_D1 | PWR_CPUCR_PDDS_D2 | PWR_CPUCR_PDDS_D3);
 
-  // WKUP pins for standby wakeup
-  // WKUP1(PA0): IGN      — rising edge (off - on), pull-down
-  // WKUP2(PA2): CAN0 RX  — falling edge (recessive - dominant), pull-up
-  // WKUP4(PC13): CAN1 RX — falling edge, pull-up
-  // WKUP6(PC1): CAN2 RX  — falling edge, pull-up
+  // WKUP pins disabled
   PWR->WKUPCR = PWR_WKUPCR_WKUPC1 | PWR_WKUPCR_WKUPC2 | PWR_WKUPCR_WKUPC4 | PWR_WKUPCR_WKUPC6;
-  PWR->WKUPEPR = PWR_WKUPEPR_WKUPEN1 | PWR_WKUPEPR_WKUPEN2 | PWR_WKUPEPR_WKUPEN4 | PWR_WKUPEPR_WKUPEN6 |
-                 PWR_WKUPEPR_WKUPP2 | PWR_WKUPEPR_WKUPP4 | PWR_WKUPEPR_WKUPP6 |
-                 PWR_WKUPEPR_WKUPPUPD1_1 |
-                 PWR_WKUPEPR_WKUPPUPD2_0 | PWR_WKUPEPR_WKUPPUPD4_0 | PWR_WKUPEPR_WKUPPUPD6_0;
+  PWR->WKUPEPR = 0;
 
   // enter standby on WFI
   SCB->SCR |= SCB_SCR_SLEEPDEEP_Msk;
