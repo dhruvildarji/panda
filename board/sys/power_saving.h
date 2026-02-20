@@ -96,6 +96,18 @@ static void enter_stop_mode(void) {
     NVIC_SystemReset();
   }
 
+  // disable all peripheral clocks so D2 domain can reach DStandby
+  RCC->AHB1ENR = 0;   // DMA1, DMA2, USB OTG HS, ADC1/2
+  RCC->AHB2ENR = 0;   // SRAM1, SRAM2
+  RCC->AHB4ENR = 0;   // GPIO A-H, BDMA, ADC3
+  RCC->APB1LENR = 0;  // TIM2/3/5/6/7/12, I2C5, UART7, DAC1/2
+  RCC->APB1HENR = 0;  // FDCAN
+  RCC->APB2ENR = 0;   // SPI4, DFSDM1, TIM1, TIM8
+  RCC->APB4ENR = 0;   // SYSCFG, SAI4
+
+  // no EXTI wakeup sources needed
+  EXTI->IMR1 = 0;
+
   // standby mode
   register_set_bits(&(PWR->CPUCR), PWR_CPUCR_PDDS_D1 | PWR_CPUCR_PDDS_D2 | PWR_CPUCR_PDDS_D3);
 
